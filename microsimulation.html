@@ -1227,7 +1227,10 @@ function buildCases(basePop, N, chr, seed){
 //   births : naissances entre k-1 et k, selon le sexe de l'enfant et l'âge de la mère
 //   immIn, retIn, rnpIn : arrivées entre k-1 et k, à l'âge à l'arrivée     emiOut, rnpOut : départs entre k-1 et k, à l'âge au départ
 //   expo   : années-femmes vécues entre k et k+1, par âge (pour recalculer la fécondité observée)
-function runSimulation(P, D, onProgress){
+// Moteur : générateur. En mode « fragment » (SH = {id, n}), le worker ne simule que les cas dont le rang ≡ id (mod n) ; aux points où un total de tous les cas est nécessaire
+// (passes préalables de calibrage, arrivées dépendant des émigrants ou de la part de RNP de l'année), il cède {t:'sum', a:[tableaux]} et reçoit les tableaux additionnés de tous les fragments.
+function* runSim(P, D, onProgress, SH){
+  var shn = SH ? SH.n : 1;
   var NA = 111, NF = 102, H = P.horizon | 0, K = H + 1, k, i, x, c;
   var NBLK = K * 2 * NA;
   var pop = new Float64Array(NBLK), popN = new Float64Array(NBLK), deaths = new Float64Array(NBLK), births = new Float64Array(NBLK);
@@ -1503,7 +1506,8 @@ function runSimulation(P, D, onProgress){
       // du rapport relatif de fécondité des femmes présentes ; la simulation principale divise par cette moyenne, de sorte que le niveau de fécondité de chaque âge reste celui du scénario
       // (seule la répartition des naissances entre les femmes change, et non leur nombre).
       fxOff = 0.2;
-      var r1 = runSimulation(Object.assign({}, P, { nCases: Math.max(20000, Math.round(P.nCases / (P.fxDiv > 0 ? P.fxDiv : 4))), _fxPass: true }), D, onProgress ? function(p){ onProgress(0.2 * p); } : null); preRes = r1;
+      var r1 = yield* runSim(Object.assign({}, P, { nCases: Math.max(20000, Math.round(P.nCases / (P.fxDiv > 0 ? P.fxDiv : 4))), _fxPass: true }), D, onProgress ? function(p){ onProgress(0.2 * p); } : null, SH);
+      var sy1 = yield { t: 'sum', a: [r1.fxCal.a1, r1.fxCal.a0, r1.edCal] }; r1.fxCal.a1 = sy1[0]; r1.fxCal.a0 = sy1[1]; r1.edCal = sy1[2]; preRes = r1;
       var c1 = r1.fxCal.a1, c0 = r1.fxCal.a0, kq, bq, kw, aq, s1, s0q, rr;
       fxK = new Float64Array(K * NA);
       for (kq = 0; kq < K; kq++) for (x = 0; x < NA; x++) fxK[kq * NA + x] = fxN[x];
@@ -1518,7 +1522,11 @@ function runSimulation(P, D, onProgress){
   }
   // Normalisation de la mortalité selon la scolarité, année par année : moyenne des rapports de risque des personnes présentes (simulation partielle, partagée avec celle de la fécondité si elle a lieu)
   if (edMS > 0 && !fxPass){
-    if (!preRes){ fxOff = 0.2; preRes = runSimulation(Object.assign({}, P, { nCases: Math.max(20000, Math.round(P.nCases / (P.fxDiv > 0 ? P.fxDiv : 4))), _fxPass: true }), D, onProgress ? function(p){ onProgress(0.2 * p); } : null); }
+    if (!preRes){
+      fxOff = 0.2;
+      var r2 = yield* runSim(Object.assign({}, P, { nCases: Math.max(20000, Math.round(P.nCases / (P.fxDiv > 0 ? P.fxDiv : 4))), _fxPass: true }), D, onProgress ? function(p){ onProgress(0.2 * p); } : null, SH);
+      var sy2 = yield { t: 'sum', a: [r2.fxCal.a1, r2.fxCal.a0, r2.edCal] }; r2.fxCal.a1 = sy2[0]; r2.fxCal.a0 = sy2[1]; r2.edCal = sy2[2]; preRes = r2;
+    }
     var ed_E = preRes.edCal;
     if (ed_E){
       edNK = new Float64Array(K * 2 * NA);
@@ -1584,7 +1592,7 @@ function runSimulation(P, D, onProgress){
       if (s > 0) for (c = 0; c < 2 * NF; c++) if (F[tau][c] > 0) nArrCases += Math.min(MPC - 1, Math.max(1, Math.round(F[tau][c] / Warr)));
     }
   }
-  var totalCases = cs.n + nArrCases, done = 0, step = Math.max(1, Math.floor(totalCases / 40));
+  var totalCases = cs.n + nArrCases, done = 0, step = Math.max(1, Math.floor(totalCases / 40 / shn)), arrCnt = 0;
   var stSex = [], stBt = [], stTa = [], stSt = [], stKey = [], stOg = [], stLg = [], stBw = [], stTr = [], stMl = [], stIdn = [], nActors = 0, capped = 0, MAXACT = 5000;
   // Simule un cas : i = identifiant (graine des flux), w = poids, sexe, date de naissance, date d'entrée dans la population, statut (1 = RNP), origine et langue maternelle
   function simulate(i, w, sex0, bt0, ta0, st0, og0, lg0, bw0, tr0, idn0){
@@ -1757,9 +1765,10 @@ function runSimulation(P, D, onProgress){
     nActors += nAct;
   }
   for (i = 0; i < cs.n; i++){
+    if (SH && i % shn !== SH.id) continue;
     // Personne de départ : sa fraction d'année d'âge déjà écoulée fixe la date de ses anniversaires (naissance fictive avant 0)
     simulate(i, cs.w[i], cs.sex[i], -(cs.age[i] + rand(seed, i, 0, 0)), 0, cs.npr[i], hasCh ? cs.og[i] : 0, hasCh ? cs.lg[i] : 0, m5 ? bwS[i] : 0, m5 ? trS[i] : NEVER, m6 ? idnS[i] : 0);
-    done++; if (onProgress && done % step === 0) onProgress(fxOff + (1 - fxOff) * done / totalCases);
+    done++; if (onProgress && done % step === 0) onProgress(fxOff + (1 - fxOff) * done * shn / totalCases);
   }
   // Arrivées de l'année j, de type tau (0 immigrants, 1 retours, 2 entrées de RNP), au poids de référence x sc
   function arrivals(j, tau, sc){
@@ -1769,6 +1778,7 @@ function runSimulation(P, D, onProgress){
       var n = Math.min(MPC - 1, Math.max(1, Math.round(f0 / Warr))), wt = f0 / n * sc;
       for (var m = 0; m < n; m++){
         var id = OFFSET + ((tau * 128 + j) * 204 + cell) * MPC + m;
+        if (SH && (arrCnt++ % shn) !== SH.id) continue;
         var fr = rand(seed, id, 0, 101), u = rand(seed, id, 0, 102), btA, taA = s0 + u;
         if (a0 >= 0) btA = s0 - a0 - fr;                          // âge a0 au début de la période (1er juillet)
         else btA = s0 + u * fr;                                   // né en cours de période, avant son arrivée
@@ -1783,7 +1793,7 @@ function runSimulation(P, D, onProgress){
         }
         var idnA = 0; if (m6) idnA = pick(cAI, ((sx0 * 21 + ag21(aa)) * 3 + (ogA === 2 ? 1 : (ogA === 3 ? 2 : 0))) * 5, 5, rand(seed, id, 0, 126));
         simulate(id, wt, sx0, btA, taA, tau === 2 ? 1 : 0, ogA, lgA, bwA, trA, idnA);
-        done++; if (onProgress && done % step === 0) onProgress(fxOff + (1 - fxOff) * done / totalCases);
+        done++; if (onProgress && done % step === 0) onProgress(fxOff + (1 - fxOff) * done * shn / totalCases);
       }
     }
   }
@@ -1799,12 +1809,13 @@ function runSimulation(P, D, onProgress){
       // de départ et les arrivées des années précédentes, plus les immigrants de l'année j) et la population au 1er juillet j sont donc connus.
       var MN = [pop, popN, deaths, births, expo, immIn, retIn, rnpIn, emiOut, rnpOut, ipIn, ipOut, popC, popBW, popLH, popK, popM6, evM6, popH, popLF], TM = tgt ? MN.map(function(a){ return new Float64Array(a.length); }) : null;
       var bindArr = function(L){ pop = L[0]; popN = L[1]; deaths = L[2]; births = L[3]; expo = L[4]; immIn = L[5]; retIn = L[6]; rnpIn = L[7]; emiOut = L[8]; rnpOut = L[9]; ipIn = L[10]; ipOut = L[11]; popC = L[12]; popBW = L[13]; popLH = L[14]; popK = L[15]; popM6 = L[16]; evM6 = L[17]; popH = L[18]; popLF = L[19]; };
-      var share0 = total(MN[1], 0) / total(MN[0], 0), yrs = tgt ? Math.max(1, tgt.years | 0) : 1;
+      var sh0 = yield { t: 'sum', a: [Float64Array.of(total(MN[1], 0), total(MN[0], 0))] }, share0 = sh0[0][0] / sh0[0][1], yrs = tgt ? Math.max(1, tgt.years | 0) : 1;
       for (j = 1; j <= H; j++){
         if (scale[j] > 0) arrivals(j, 0, scale[j]);
         if (scale[3 * (H + 1) + j] > 0) arrivals(j, 3, scale[3 * (H + 1) + j]);
         if (emiOn && sumF[1] > 0){
-          var sr2 = retLink ? (retLink.r0 + (retLink.r1 - retLink.r0) * Math.min(1, j / Math.max(1, retLink.years | 0))) * total(MN[8], j) / sumF[1] : scale[(H + 1) + j];
+          var te8 = retLink ? (yield { t: 'sum', a: [Float64Array.of(total(MN[8], j))] })[0][0] : 0;
+          var sr2 = retLink ? (retLink.r0 + (retLink.r1 - retLink.r0) * Math.min(1, j / Math.max(1, retLink.years | 0))) * te8 / sumF[1] : scale[(H + 1) + j];
           if (sr2 > 0) arrivals(j, 1, sr2);
         }
         if (rnpOn && sumF[2] > 0){
@@ -1813,13 +1824,21 @@ function runSimulation(P, D, onProgress){
             // Cible de proportion : le poids des entrées de RNP de chaque année est choisi pour que, au 1er juillet suivant, les RNP représentent
             // la part visée de la population (trajectoire linéaire de la part de départ vers la cible en « years » ans). Tout est linéaire dans
             // ce poids : on simule les entrées de l'année à poids 1 dans des tableaux temporaires, puis on résout part = (R + s r) / (P + s p).
-            bindArr(TM); for (x = 0; x < TM.length; x++) TM[x].fill(0);
+            // (les totaux de la population et des RNP suffisent pour résoudre s : cette simulation à poids 1 n'écrit que dans deux tableaux effacés ; les autres tableaux temporaires sont des poubelles jamais lues,
+            // puis les mêmes entrées sont simulées une seconde fois, directement dans les tableaux de résultats, au poids s ; compteurs et rang des cas restaurés entre les deux)
+            var ac0 = arrCnt, dn0 = done, na0 = nActors, cp0 = capped, ck0 = chkMis;
+            bindArr(TM); TM[0].fill(0); TM[1].fill(0);
             arrivals(j, 2, 1);
-            bindArr(MN);
-            var Pm = total(MN[0], j), Rm = total(MN[1], j), Ct = total(TM[0], j), Cr = total(TM[1], j);
+            bindArr(MN); arrCnt = ac0; done = dn0; nActors = na0; capped = cp0; chkMis = ck0;
+            var tq4 = (yield { t: 'sum', a: [Float64Array.of(total(MN[0], j), total(MN[1], j), total(TM[0], j), total(TM[1], j))] })[0], Pm = tq4[0], Rm = tq4[1], Ct = tq4[2], Cr = tq4[3];
             var goal = share0 + (tgt.share - share0) * Math.min(1, j / yrs);
             var sj = (Cr - goal * Ct) > 0 ? Math.max(0, (goal * Pm - Rm) / (Cr - goal * Ct)) : 0;
-            if (sj > 0) for (x = 0; x < MN.length; x++){ var Ma = MN[x], Ta = TM[x]; for (c = 0; c < Ma.length; c++) Ma[c] += sj * Ta[c]; }
+            if (sj > 0){      // le calibrage (fxA, edE) a déjà reçu ces entrées à poids 1 lors de la simulation d'essai : la seconde passe n'y écrit pas
+              var sv1 = fxA1, sv0 = fxA0, sve = edE;
+              if (sv1) fxA1 = new Float64Array(sv1.length); if (sv0) fxA0 = new Float64Array(sv0.length); if (sve) edE = new Float64Array(sve.length);
+              arrivals(j, 2, sj);
+              fxA1 = sv1; fxA0 = sv0; edE = sve;
+            }
           }
         }
       }
@@ -1828,6 +1847,11 @@ function runSimulation(P, D, onProgress){
   return { pop: pop, popNpr: popN, deaths: deaths, births: births, expo: expo, immIn: immIn, retIn: retIn, rnpIn: rnpIn, emiOut: emiOut, rnpOut: rnpOut,
            ipIn: ipIn, ipOut: ipOut, popC: popC, popBW: popBW, popLH: popLH, popK: popK, popM6: popM6, evM6: evM6, popH: popH, popLF: popLF, m6: m6, m5: m5, hasCh: hasCh,
            nCases: cs.n + nArrCases, nBase: cs.n, nActors: nActors, capped: capped, chk: chkMis, fxCal: fxPass ? { a1: fxA1, a0: fxA0 } : null, edCal: edE, horizon: H };
+}
+function runSimulation(P, D, onProgress){
+  var g = runSim(P, D, onProgress, null), r = g.next();
+  while (!r.done) r = g.next(r.value.a);
+  return r.value;
 }
 /*ENGINE-END*/
 </script>
@@ -2170,12 +2194,15 @@ function fullMatches(key){
 function scenLabelNow(){ for (var k in FULL) if (fullMatches(k)) return FULL[k].label; return null; }
 
 /* ---------- Simulation : Web Worker avec repli sur le fil principal ---------- */
-var worker = null, workerUrl = null, runToken = 0, debounceT = null;
+var lastRun = { ms: 0, n: 0 }, pool = { ws: [], busy: false }, workerUrl = null, runToken = 0, debounceT = null;
 var RES_KEYS = ['pop', 'popNpr', 'deaths', 'births', 'expo', 'immIn', 'retIn', 'rnpIn', 'emiOut', 'rnpOut', 'ipIn', 'ipOut', 'popC', 'popBW', 'popLH', 'popK', 'popM6', 'evM6', 'popH', 'popLF'];
 function workerSource(){
-  return 'var RES_KEYS=' + JSON.stringify(RES_KEYS) + ';\n' + [mix32, rand, buildCases, runSimulation].map(function(f){ return f.toString(); }).join('\n') +
-  '\nonmessage=function(e){var d=e.data;try{var t0=Date.now();var r=runSimulation(d.params,d.data,function(p){postMessage({type:"progress",p:p});});' +
-  'postMessage({type:"done",res:r,ms:Date.now()-t0},RES_KEYS.map(function(k){return r[k].buffer;}));}catch(err){postMessage({type:"error",message:String(err&&err.message||err)});}};';
+  return 'var RES_KEYS=' + JSON.stringify(RES_KEYS) + ';\n' + [mix32, rand, buildCases, runSim, runSimulation].map(function(f){ return f.toString(); }).join('\n') +
+  '\nvar G=null,T0=0;function fin(f){try{var r=f();if(r.done){var res=r.value;G=null;postMessage({type:"done",res:res,ms:Date.now()-T0},RES_KEYS.map(function(k){return res[k].buffer;}));}else postMessage({type:"sync",a:r.value.a});}catch(err){postMessage({type:"error",message:String(err&&err.message||err)});}}' +
+  '\nonmessage=function(e){var d=e.data;if(d.type==="syncres"){fin(function(){return G.next(d.a);});return;}' +
+  'T0=Date.now();var pg=function(p){postMessage({type:"progress",p:p});};' +
+  'if(d.shard){G=runSim(d.params,d.data,pg,d.shard);fin(function(){return G.next();});return;}' +
+  'try{var r=runSimulation(d.params,d.data,pg);postMessage({type:"done",res:r,ms:Date.now()-T0},RES_KEYS.map(function(k){return r[k].buffer;}));}catch(err){postMessage({type:"error",message:String(err&&err.message||err)});}};';
 }
 function isRc(code){ return !!(REG && REG.regions && REG.regions[code || S.region] && REG.regions[code || S.region].rc); }
 function regBase(code){ code = code || S.region; return isRc(code) ? REG.regions[code].rc : code; }
@@ -2225,24 +2252,70 @@ function requestRun(){
   clearTimeout(debounceT); setBusy(true, null);
   debounceT = setTimeout(startRun, 220);
 }
-function startRun(){
-  var token = ++runToken, params = paramsNow(), payload = { basePop: data.basePop, mu: data.mu, asfr: data.asfr, rnp0: data.rnp0, mig: data.mig, chr0: data.chr0, tr: data.tr, arr: data.arr, m5: data.m5, m6: data.m6 };
-  if (worker){ worker.terminate(); worker = null; }
-  refKill(); clearTimeout(ref.t);
-  setBusy(true, 0);
-  try {
-    if (!workerUrl) workerUrl = URL.createObjectURL(new Blob([workerSource()], {type:'text/javascript'}));
-    worker = new Worker(workerUrl);
-    worker.onmessage = function(e){
+// Les workers restent en vie entre deux simulations (le code compilé reste chaud) ; on ne les arrête que pour annuler un calcul en cours ou en cas d'erreur
+function killWorkers(){ pool.ws.forEach(function(w){ try { w.terminate(); } catch (e) {} }); pool.ws = []; pool.busy = false; }
+function getPool(nW){ if (pool.ws.length !== nW){ killWorkers(); for (var i = 0; i < nW; i++) pool.ws.push(new Worker(workerUrl)); } return pool.ws; }
+// nombre de workers : un seul pour les petites simulations ; sinon (cœurs logiques - 1), au plus 4 (mémoire) ; window.__nW force une valeur (tests)
+function nWorkersFor(n){ if (window.__nW != null) return Math.max(1, window.__nW | 0); var hc = navigator.hardwareConcurrency || 2; return n >= 100000 ? Math.max(1, Math.min(4, hc - 1)) : 1; }
+function sumFragments(pend, n){
+  return pend[0].map(function(x, q){ if (!x) return null; var s = new Float64Array(x.length), w, k, y; for (w = 0; w < n; w++){ y = pend[w][q]; for (k = 0; k < s.length; k++) s[k] += y[k]; } return s; });
+}
+var RESK_SUM = RES_KEYS;
+function mergeFragments(list){
+  var o = list[0].res, w, i, k, a, b;
+  for (w = 1; w < list.length; w++){
+    b = list[w].res;
+    RESK_SUM.forEach(function(key){ a = o[key]; var c = b[key]; for (i = 0; i < a.length; i++) a[i] += c[i]; });
+    o.nActors += b.nActors; o.capped += b.capped; o.chk += b.chk;
+  }
+  return o;
+}
+// Une tâche : nW workers se partagent les cas (fragments) ; ils s'échangent des totaux aux points de synchronisation, puis les tableaux de résultats sont additionnés
+function runJob(token, params, payload, nW, onProg, onDone, onFail){
+  var ws, pend = [], npend = 0, dones = [], nd = 0, pg = [], t0 = Date.now(), i;
+  try { if (!workerUrl) workerUrl = URL.createObjectURL(new Blob([workerSource()], {type:'text/javascript'})); ws = getPool(nW); } catch (err){ onFail(true); return; }
+  pool.busy = true;
+  function start(i){
+    var w = ws[i]; pg[i] = 0;
+    w.onmessage = function(e){
       if (token !== runToken) return;
       var m = e.data;
-      if (m.type === 'progress') setBusy(true, m.p);
-      else if (m.type === 'done'){ finishRun(params, m.res, m.ms); }
-      else if (m.type === 'error') failRun(m.message);
+      if (m.type === 'progress'){ pg[i] = m.p; var s = 0, q; for (q = 0; q < nW; q++) s += pg[q] || 0; onProg(Math.min(1, s / nW)); }
+      else if (m.type === 'sync'){
+        pend[i] = m.a; npend++;
+        if (npend === nW){ var S = sumFragments(pend, nW); pend = []; npend = 0; ws.forEach(function(x){ x.postMessage({ type: 'syncres', a: S }); }); }
+      }
+      else if (m.type === 'done'){ dones[i] = m; if (++nd === nW){ var res = mergeFragments(dones); pool.busy = false; onDone(res, Date.now() - t0); } }
+      else if (m.type === 'error') onFail(false, m.message);
     };
-    worker.onerror = function(){ if (token === runToken){ worker = null; runMain(token, params, payload); } };
-    worker.postMessage({ params: params, data: payload });
-  } catch (err){ worker = null; runMain(token, params, payload); }
+    w.onerror = function(){ if (token === runToken) onFail(true); };
+    w.postMessage({ params: params, data: payload, shard: nW > 1 ? { id: i, n: nW } : null });
+  }
+  try { for (i = 0; i < nW; i++) start(i); } catch (err){ onFail(true); }
+}
+function startRun(){
+  var token = ++runToken, params = paramsNow(), payload = { basePop: data.basePop, mu: data.mu, asfr: data.asfr, rnp0: data.rnp0, mig: data.mig, chr0: data.chr0, tr: data.tr, arr: data.arr, m5: data.m5, m6: data.m6 };
+  if (pool.busy) killWorkers();
+  refKill(); clearTimeout(ref.t);
+  setBusy(true, 0);
+  var nW = nWorkersFor(params.nCases), est = lastRun.n ? lastRun.ms * params.nCases / lastRun.n : 0, usePrev = params.nCases >= 100000 && !window.__noPreview && (est > 5000 || window.__forcePreview), shown = false;
+  function fail(fallback, msg){
+    if (token !== runToken) return;
+    killWorkers();
+    if (fallback) runMain(token, params, payload); else failRun(msg);
+  }
+  function full(){
+    runJob(token, params, payload, nW,
+      function(p){ if (shown){ var b = $('#pvb'); if (b) b.textContent = 'Aperçu rapide · affinage ' + Math.round(p * 100) + ' %'; } else setBusy(true, p); },
+      function(res, ms){ if (token !== runToken) return; lastRun = { ms: ms, n: params.nCases }; finishRun(params, res, ms, false); },
+      fail);
+  }
+  if (!usePrev){ full(); return; }
+  var pp = Object.assign({}, params, { nCases: Math.max(20000, Math.round(params.nCases / 10)) });
+  runJob(token, pp, payload, nW,
+    function(p){ setBusy(true, p); },
+    function(res, ms){ if (token !== runToken) return; shown = true; finishRun(pp, res, ms, true); full(); },
+    fail);
 }
 function runMain(token, params, payload){
   setTimeout(function(){
@@ -2280,15 +2353,15 @@ function refSchedule(){
   }, 500);
 }
 function failRun(msg){ setBusy(false, null); var s = $('#status'); s.className = 'statusline'; s.textContent = 'Erreur de simulation : ' + msg; }
-function finishRun(params, res, ms){
+function finishRun(params, res, ms, preview){
   var tot = 0; for (var c = 0; c < data.basePop.length; c++) tot += data.basePop[c];
   sim = { id: ++resId, params: params, popRaw: res.pop, popNprRaw: res.popNpr, deaths: res.deaths, births: res.births, expo: res.expo,
           immIn: res.immIn, retIn: res.retIn, rnpIn: res.rnpIn, emiOut: res.emiOut, rnpOut: res.rnpOut, ipIn: res.ipIn, ipOut: res.ipOut, popC: res.popC, popBW: res.popBW, popLH: res.popLH, popK: res.popK, popM6: res.popM6, evM6: res.evM6, popH: res.popH, popLF: res.popLF, m6: !!res.m6, m5: !!res.m5, hasCh: !!res.hasCh, region: params.region || 'CA', nCases: res.nCases, nBase: res.nBase,
           nActors: res.nActors, capped: res.capped, chk: res.chk, horizon: res.horizon, ms: ms,
-          start: S.startYear, totalStart: tot, mu: data.mu, asfr: data.asfr, baseTFR: data.baseTFR };
+          start: S.startYear, totalStart: tot, mu: data.mu, asfr: data.asfr, baseTFR: data.baseTFR, preview: !!preview };
   attachFilters(sim);
   S.year = clamp(S.year, 0, sim.horizon);
-  setBusy(false, null); renderAll(); refSchedule();
+  setBusy(false, null); renderAll(); if (!preview) refSchedule();
 }
 function setBusy(b, p){
   var s = $('#status');
@@ -4102,6 +4175,7 @@ function renderStatus(){
   s.appendChild(el('span', 'dot'));
   s.appendChild(el('span', null, nf0.format(sim.nCases) + ' cas simulés' + (sim.nActors > sim.nCases ? ' (' + nf0.format(sim.nActors) + ' personnes avec leurs descendants)' : '') + ' sur ' + sim.horizon + ' an' + (sim.horizon > 1 ? 's' : '') + ' · ' + (sim.ms < 1000 ? Math.round(sim.ms) + ' ms' : nf1.format(sim.ms / 1000) + ' s')));
   if (sim.capped > 0) s.appendChild(el('span', 'badge warn', nf0.format(sim.capped) + ' cas tronqués (trop de descendants)'));
+  if (sim.preview){ var pvb = el('span', 'badge warn', 'Aperçu rapide · affinage en cours'); pvb.id = 'pvb'; s.appendChild(pvb); }
   s.appendChild(el('span', null, (function(w){ return w < 1 ? '1 personne ≈ ' + nf0.format(1 / w) + ' individus simulés' : (w < 10 ? '1 individu ≈ ' + new Intl.NumberFormat('fr-CA', {maximumFractionDigits: 1}).format(w) + ' personnes' : '1 individu ≈ ' + nf0.format(w) + ' personnes'); })(sim.totalStart / (sim.nBase || sim.nCases))));
   if (sim.region && sim.region !== 'CA' && REG) s.appendChild(el('span', 'badge', REG.noms[sim.region]));
   if (sim.hasCh && !CH.allC) s.appendChild(el('span', 'badge', 'Filtre de statut d’immigration, de langue ou de connaissance des langues officielles : effectifs seulement'));
