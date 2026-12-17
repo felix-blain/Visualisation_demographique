@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visualisation démographique</title>
+<meta name="claude:search" content="Page d'accueil d'un site d'outils de visualisation démographique sur la population du Canada. Deux grandes cases côte à côte, une sombre et une claire, mènent à l'Horloge démographique (la population qui change en temps réel) et à la Microsimulation (projection de 0 à 100 ans avec scénarios personnalisés). Aussi appelée portail ou page principale des outils.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0}
+body{min-height:100vh;display:flex;flex-direction:column;background:#FFFFFF;color:#14202B;font-family:'Inter',system-ui,sans-serif}
+a{color:inherit;text-decoration:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 24px;padding:18px clamp(20px,4vw,56px);border-bottom:1px solid #D8DDE2}
+.top h1{margin:0;font-family:'Space Grotesk',system-ui,sans-serif;font-size:18px;font-weight:700;letter-spacing:-0.01em}
+</style>
+<header class="top">
+  <h1>Visualisation démographique</h1>
+</header>
+
+<style>
+.choix{flex:1;display:flex;flex-wrap:wrap}
+.half{flex:1 1 480px;min-height:min(600px,calc(100vh - 140px));padding:clamp(24px,3.75vw,56px);display:flex;flex-direction:column;justify-content:space-between;gap:40px}
+.half:focus-visible{outline:4px solid currentColor;outline-offset:-10px}
+.half .tag{display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:15px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase}
+.half .num{font-family:'Space Grotesk',system-ui,sans-serif;font-size:22px;letter-spacing:0}
+.half .bas{display:flex;flex-direction:column;align-items:flex-start;gap:20px}
+.half h2{margin:0;font-family:'Space Grotesk',system-ui,sans-serif;font-size:clamp(34px,5vw,88px);font-weight:700;line-height:1;letter-spacing:-0.03em;overflow-wrap:break-word}
+.half p{margin:0;max-width:460px;font-size:19px;line-height:1.5}
+.half .cta{display:inline-flex;align-items:center;gap:12px;padding-bottom:4px;border-bottom:3px solid currentColor;font-size:18px;font-weight:600}
+.half:hover .cta{border-bottom-width:5px}
+.half .arrow{transition:transform .2s ease}
+.half:hover .arrow{transform:translateX(8px)}
+.horloge{background:#0E1B2C;color:#F3F6FA}
+.horloge .tag{color:#B9C6D4}
+.horloge .num,.horloge .cta{color:#5EEAD4}
+.horloge p{color:#B9C6D4}
+.micro{background:#EDE7DA;color:#14202B}
+.micro .tag{color:#46515C}
+.micro .num,.micro .cta{color:#A33308}
+.micro p{color:#46515C}
+</style>
+<main class="choix">
+  <a class="half horloge" href="horloge-demographique.html">
+    <div class="tag"><span class="num">01</span><span>En temps réel</span></div>
+    <div class="bas">
+      <h2>Horloge démographique</h2>
+      <p>La population du Canada qui change sous vos yeux : naissances, décès et migrations s'animent en temps réel.</p>
+      <span class="cta">Ouvrir l'horloge
+        <svg class="arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+      </span>
+    </div>
+  </a>
+  <a class="half micro" href="microsimulation.html">
+    <div class="tag"><span class="num">02</span><span>Projection de 0 à 100 ans</span></div>
+    <div class="bas">
+      <h2>Microsimulation</h2>
+      <p>Projetez la population canadienne individu par individu et créez votre propre scénario.</p>
+      <span class="cta">Ouvrir la microsimulation
+        <svg class="arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+      </span>
+    </div>
+  </a>
+</main>
+
+<style>
+.pied{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px 24px;padding:20px clamp(20px,4vw,56px);border-top:1px solid #D8DDE2;font-size:14px;color:#4A5560}
+</style>
+<footer class="pied">
+  <span>Source des données : Statistique Canada</span>
+</footer>
+
+</body>
+</html>
