@@ -286,17 +286,6 @@ details.more>p{margin:6px 0 0}
       <h1>Microsimulation démographique</h1>
       <p>Projection de la population canadienne, individu par individu</p>
     </div>
-    <ol class="modules" aria-label="Modules du modèle">
-      <li class="on"><b>1</b>Population<em>âge · décès</em></li>
-      <li class="on"><b>2</b>Fécondité<em>naissances</em></li>
-      <li class="on"><b>3</b>Migration<em>immigration · émigration · RNP</em></li>
-      <li class="on"><b>4</b>Statut d’immigration et langues<em>statut d’immigration · langue maternelle</em></li>
-      <li class="on"><b>5</b>Lieu de naissance et langues<em>région de naissance · langue parlée · langues officielles</em></li>
-      <li class="on"><b>6</b>Identité autochtone, scolarité, état matrimonial<em>mariages · divorces · scolarité</em></li>
-      <li class="on"><b>7</b>Unions et ménages<em>ménages · taille · situations de vie</em></li>
-      <li class="on"><b>8</b>Population active<em>activité · population active</em></li>
-      <li class="on" aria-current="step"><b>9</b>Santé<em>santé perçue · incapacité · soins</em></li>
-    </ol>
   </header>
 
   <div class="layout">
@@ -2086,7 +2075,7 @@ var S = {
   sexH: true, sexF: true, groups: [true, true, true, true, true, true],
   metric: 'abs', pyMode: 'single', fixedScale: true, smooth: true, tblMode: 'year', compare: 'start',
   region: 'CA', cIp: true, ipOut: 1, ipIn: 1, immFr: null, edTrend: 100, marMult: 100, divMult: 100, unTrend: 100, hhTrend: 100, fxS: 100, lfTrend: 100, ipConv: true, ipRoc: true, m9Phi: 0, m9Inst: 100, mob: 100, vOff: {}, vStash: {}, fHp: [true, true, true, true], fHd: [true, true, true, true, true, true, true], m9sView: 'abs', m9cView: 'abs', lfaView: 'abs', lfeView: 'pct', lfoView: 'pct', hhView: 'abs', laView: 'pct', indMort: 100, edMort: 100, emiDur: 100, hhKids: 100, rr: null,   // module 4 : région, migration interprovinciale, part du français chez les immigrants (null = valeur observée), risques relatifs
-  fBw: [true, true, true, true, true, true, true], fLh: [true, true, true, true, true], fAi: [true, true, true, true, true], fEd: [true, true, true, true, true, true, true], fMs: [true, true, true, true, true, true], fHh: [true, true, true, true, true], fLa: [true, true, true, true, true, true], fLang: [true, true, true, true, true], fOrig: [true, true, true, true], fKol: [true, true, true, true], langView: 'pct', origView: 'pct', bwView: 'abs', lhView: 'pct', loView: 'pct', msView: 'pct', aiView: 'abs', evView: 'abs', edView: 'pct', bwMult: [1, 1, 1, 1, 1, 1, 1],
+  fBw: [true, true, true, true, true, true, true], fLh: [true, true, true, true, true], fAi: [true, true, true, true, true], fEd: [true, true, true, true, true, true, true], fMs: [true, true, true, true, true, true], fHh: [true, true, true, true, true], fLa: [true, true, true, true, true, true], fLang: [true, true, true, true], fOrig: [true, true, true, true], fKol: [true, true, true], langView: 'pct', origView: 'pct', bwView: 'abs', lhView: 'pct', loView: 'pct', msView: 'pct', aiView: 'abs', evView: 'abs', edView: 'pct', bwMult: [1, 1, 1, 1, 1, 1, 1],
   year: 0
 };
 var AGE_GROUPS = [
@@ -2414,6 +2403,8 @@ function applyVis(){
     if (off) g.classList.remove('open');
   });
 }
+function lgW(lg){ var F = S.fLang; return lg === 0 ? (F[0] ? 1 : 0) : lg === 1 ? (F[1] ? 1 : 0) : lg === 2 ? ((F[0] ? 0.5 : 0) + (F[1] ? 0.5 : 0)) : lg === 3 ? (F[2] ? 1 : 0) : (F[3] ? 1 : 0); }  // langue maternelle : « français et anglais » compte pour moitié dans chacune
+function koOK(lo){ var K = S.fKol; return lo === 0 ? K[0] : lo === 1 ? K[1] : lo === 2 ? (K[0] || K[1]) : K[2]; }  // connaissance des langues officielles : les bilingues comptent dans anglais et dans français
 function updateChar(){
   CH.allC = S.fLang.every(Boolean) && S.fOrig.every(Boolean) && S.fKol.every(Boolean);
   HF.all = S.fHp.every(Boolean) && S.fHd.every(Boolean);
@@ -2455,12 +2446,12 @@ function popOf(r){ return withHealth(r, popOfC(r), '_ph'); }
 function popOfC(r){
   if (CH.allC || !r.hasCh) return r.popRaw;
   if (r._pf && r._pf.key === CH.keyC) return r._pf.v;
-  var useK = !!(r.m5 && r.popK), C = useK ? r.popK : r.popC, W = useK ? 80 : 20, n = r.popRaw.length, out = new Float64Array(n), m = new Uint8Array(W), q, i, t, b, og, lg, lo;
+  var useK = !!(r.m5 && r.popK), C = useK ? r.popK : r.popC, W = useK ? 80 : 20, n = r.popRaw.length, out = new Float64Array(n), m = new Float64Array(W), q, i, t, b, og, lg, lo;
   for (q = 0; q < W; q++){
-    if (useK){ og = Math.floor(q / 20); lg = Math.floor(q / 4) % 5; lo = q % 4; m[q] = (S.fOrig[og] && S.fLang[lg] && S.fKol[lo]) ? 1 : 0; }
-    else { og = Math.floor(q / 5); lg = q % 5; m[q] = (S.fOrig[og] && S.fLang[lg]) ? 1 : 0; }
+    if (useK){ og = Math.floor(q / 20); lg = Math.floor(q / 4) % 5; lo = q % 4; m[q] = (S.fOrig[og] && koOK(lo)) ? lgW(lg) : 0; }
+    else { og = Math.floor(q / 5); lg = q % 5; m[q] = S.fOrig[og] ? lgW(lg) : 0; }
   }
-  for (i = 0; i < n; i++){ b = i * W; t = 0; for (q = 0; q < W; q++) if (m[q]) t += C[b + q]; out[i] = t; }
+  for (i = 0; i < n; i++){ b = i * W; t = 0; for (q = 0; q < W; q++) if (m[q]) t += C[b + q] * m[q]; out[i] = t; }
   r._pf = { key: CH.keyC, v: out }; return out;
 }
 function nprOf(r){ return withHealth(r, nprOfC(r), '_nh'); }
@@ -2470,8 +2461,8 @@ function nprOfC(r){
   var useK = !!(r.m5 && r.popK), C = useK ? r.popK : r.popC, W = useK ? 80 : 20, n = r.popRaw.length, out = new Float64Array(n), i, t, b, l, o;
   if (S.fOrig[3]) for (i = 0; i < n; i++){
     b = i * W + (useK ? 60 : 15); t = 0;
-    if (useK){ for (l = 0; l < 20; l++) if (S.fLang[Math.floor(l / 4)] && S.fKol[l % 4]) t += C[b + l]; }
-    else for (l = 0; l < 5; l++) if (S.fLang[l]) t += C[b + l];
+    if (useK){ for (l = 0; l < 20; l++) if (koOK(l % 4)) t += C[b + l] * lgW(Math.floor(l / 4)); }
+    else for (l = 0; l < 5; l++) t += C[b + l] * lgW(l);
     out[i] = t;
   }
   r._nf = { key: CH.keyC, v: out }; return out;
@@ -3181,6 +3172,7 @@ function renderRnp(){
 }
 /* ---------- Composition : langue maternelle et origine (aires empilées) ---------- */
 var LANGS = ['Français', 'Anglais', 'Français et anglais', 'Autre langue', 'Plusieurs langues'], LANG_SHORT = ['Français', 'Anglais', 'Fr. et ang.', 'Autre', 'Plusieurs'];
+var LANGM = ['Français', 'Anglais', 'Autre langue', 'Plusieurs langues'], LANGM_SHORT = ['Français', 'Anglais', 'Autre', 'Plusieurs'], LMCOL = [0, 1, 3, 4];  // langue maternelle : les personnes de langue maternelle française et anglaise sont réparties moitié-moitié
 function isTerr(c){ return ['YT', 'NT', 'NU'].indexOf(c || S.region) >= 0; }
 function isRcC(c){ return isRc(c || S.region); }
 function origNames(c){ c = c || S.region; if (isRcC(c)) return ['Non-immigrant né dans le reste du Canada', 'Non-immigrant né ' + rcTxt(c).ne, 'Immigrant', 'Résident non permanent']; return [c === 'CA' ? 'Non-immigrant' : (isTerr(c) ? 'Non-immigrant né dans le territoire' : 'Non-immigrant né dans la province'), 'Non-immigrant né ailleurs au Canada', 'Immigrant', 'Résident non permanent']; }
@@ -3190,7 +3182,7 @@ function compSeries(res, dim){
   var key = res.id + '|' + dim + '|' + sexKeyStr() + '|' + maskKey() + '|' + CH.key;
   if (res._cs && res._cs.key === key) return res._cs.v;
   var K = res.horizon + 1, useK = !!(res.m5 && res.popK && !S.fKol.every(Boolean)), C = useK ? res.popK : res.popC, W = useK ? 80 : 20, sx = sexMask(), L = S.fLang, O = S.fOrig, out = [], i, k, s, a, q, o, b, v, og, lg, lo;
-  for (i = 0; i < (dim === 0 ? 5 : 4); i++) out.push(new Float64Array(K));
+  for (i = 0; i < 4; i++) out.push(new Float64Array(K));
   if (res.hasCh) for (k = 0; k < K; k++) for (s = 0; s < 2; s++){
     if (!(s === 0 ? sx.F : sx.H)) continue;
     o = (k * 2 + s) * NA;
@@ -3199,8 +3191,8 @@ function compSeries(res, dim){
       b = (o + a) * W;
       for (q = 0; q < W; q++){
         v = C[b + q]; if (!v) continue;
-        if (useK){ og = Math.floor(q / 20); lg = Math.floor(q / 4) % 5; lo = q % 4; if (!S.fKol[lo]) continue; } else { og = Math.floor(q / 5); lg = q % 5; }
-        if (dim === 0){ if (O[og]) out[lg][k] += v; } else if (L[lg]) out[og][k] += v;
+        if (useK){ og = Math.floor(q / 20); lg = Math.floor(q / 4) % 5; lo = q % 4; if (!koOK(lo)) continue; } else { og = Math.floor(q / 5); lg = q % 5; }
+        if (dim === 0){ if (O[og]){ if (lg === 2){ out[0][k] += v / 2; out[1][k] += v / 2; } else out[lg < 2 ? lg : lg - 1][k] += v; } } else if (lgW(lg)) out[og][k] += v * lgW(lg);
       }
     }
   }
@@ -3222,8 +3214,9 @@ function renderComp(cfg){
   if (K < 2){ host.appendChild(el('div', 'empty', 'Horizon de 0 an : seule la population de départ est calculée. Allongez l’horizon pour voir l’évolution.')); return; }
   if (!vis.length || (!sx.F && !sx.H)){ host.appendChild(el('div', 'empty', 'Aucune série à afficher avec les filtres actuels.')); return; }
   var tot = new Float64Array(K), pct = cfg.view === 'pct', tops = [], bots = [], cum = new Float64Array(K);
-  vis.forEach(function(i){ for (k = 0; k < K; k++) tot[k] += ser[i][k]; });
-  vis.forEach(function(i){ var b = new Float64Array(K), t = new Float64Array(K); for (k = 0; k < K; k++){ b[k] = cum[k]; cum[k] += ser[i][k]; t[k] = cum[k]; } bots.push(b); tops.push(t); });
+  var ov = !!(cfg.overlap && ser.tot);  // catégories qui se chevauchent : courbes superposées, part de la population totale
+  if (ov) for (k = 0; k < K; k++) tot[k] = ser.tot[k]; else vis.forEach(function(i){ for (k = 0; k < K; k++) tot[k] += ser[i][k]; });
+  vis.forEach(function(i){ var b = new Float64Array(K), t = new Float64Array(K); for (k = 0; k < K; k++){ b[k] = ov ? 0 : cum[k]; cum[k] += ser[i][k]; t[k] = ov ? ser[i][k] : cum[k]; } bots.push(b); tops.push(t); });
   var ymax = 100, yticks = [0, 25, 50, 75, 100];
   if (!pct){ var mxv = 0; for (k = 0; k < K; k++) mxv = Math.max(mxv, tot[k]); var scl = niceScale(mxv * 1.03, 5); ymax = scl.max; yticks = scl.ticks; }
   var m = { l: 56, r: 92, t: 10, b: 30 }, Hh = 300, plotW = W - m.l - m.r, plotH = Hh - m.t - m.b;
@@ -3240,10 +3233,12 @@ function renderComp(cfg){
   vis.forEach(function(i, idx){
     var d = '', kk;
     for (kk = 0; kk < K; kk++) d += (kk ? 'L' : 'M') + X(kk).toFixed(1) + ',' + Y(yv(tops[idx], kk)).toFixed(1);
+    if (ov){ node(s, 'path', { d: d, fill: 'none', stroke: CL(i), 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }); return; }
     for (kk = K - 1; kk >= 0; kk--) d += 'L' + X(kk).toFixed(1) + ',' + Y(yv(bots[idx], kk)).toFixed(1);
     node(s, 'path', { d: d + 'Z', fill: CL(i), stroke: 'var(--surface)', 'stroke-width': 1.5, 'stroke-linejoin': 'round' });
   });
-  vis.forEach(function(i, idx){
+  if (ov){ var ls = vis.map(function(i, idx){ return { i: i, y: Y(yv(tops[idx], K - 1)) }; }).sort(function(a, b){ return a.y - b.y; }), pv = -1e9; ls.forEach(function(o){ if (o.y < pv + 13) o.y = pv + 13; pv = o.y; node(s, 'text', { x: W - m.r + 8, y: o.y + 4 }, cfg.short[o.i]); }); }
+  else vis.forEach(function(i, idx){
     var y0 = Y(yv(bots[idx], K - 1)), y1 = Y(yv(tops[idx], K - 1));
     if (y0 - y1 >= 13) node(s, 'text', { x: W - m.r + 8, y: (y0 + y1) / 2 + 4 }, cfg.short[i]);
   });
@@ -3267,7 +3262,7 @@ function renderComp(cfg){
   sub.textContent = cfg.subText(ser, tot, vis);
 }
 function renderLang(){
-  renderComp({ host: '#langChart', legend: '#langLegend', sub: '#langSub', dim: 0, view: S.langView, names: LANGS, short: LANG_SHORT, aria: 'Langue maternelle',
+  renderComp({ host: '#langChart', legend: '#langLegend', sub: '#langSub', dim: 0, view: S.langView, names: LANGM, short: LANGM_SHORT, col: LMCOL, aria: 'Langue maternelle',
     subText: function(ser, tot, vis){
       var y = S.year, p = function(i){ return nf1.format(tot[y] > 0 ? ser[i][y] / tot[y] * 100 : 0) + ' %'; };
       var out = String(yearLabel(y));
@@ -3287,23 +3282,26 @@ function renderOrig(){
 }
 var BWN = ['Amériques', 'Europe', 'Afrique', 'Asie de l’Ouest et centrale', 'Asie de l’Est et du Sud-Est', 'Asie du Sud', 'Océanie et autres'];
 var BWS = ['Amériques', 'Europe', 'Afrique', 'Asie O. et centr.', 'Asie E. et S.-E.', 'Asie du Sud', 'Océanie'];
-var LON = ['Anglais seulement', 'Français seulement', 'Anglais et français', 'Ni l’un ni l’autre'], LOS = ['Anglais seul', 'Français seul', 'Les deux', 'Aucune'], LOCOL = [1, 0, 2, 3];
+var LON = ['Anglais', 'Français', 'Ni l’un ni l’autre'], LOS = ['Anglais', 'Français', 'Aucune'], LOCOL = [1, 0, 3];  // les personnes qui connaissent les deux langues comptent dans anglais et dans français
 // Séries du module 5 : 'bw' région de naissance (population née à l'étranger : immigrants et RNP), 'lh' langue parlée à la maison, 'lo' connaissance des langues officielles ; filtres de sexe, d'âge, de langue maternelle et de statut d'immigration appliqués
 function m5Series(res, kind){
   var key = res.id + '|' + kind + '|' + sexKeyStr() + '|' + maskKey() + '|' + CH.key;
   res._m5 = res._m5 || {}; if (res._m5[kind] && res._m5[kind].key === key) return res._m5[kind].v;
-  var K = res.horizon + 1, sx = sexMask(), L = S.fLang, O = S.fOrig, KF = S.fKol, n = kind === 'bw' ? 7 : (kind === 'lh' ? 5 : 4), out = [], i, k, s, g, q, v, o, bo, og, lg, lo;
+  var K = res.horizon + 1, sx = sexMask(), L = S.fLang, O = S.fOrig, KF = S.fKol, n = kind === 'bw' ? 7 : (kind === 'lh' ? 5 : 3), out = [], i, k, s, g, q, v, o, bo, og, lg, lo, wv;
   for (i = 0; i < n; i++) out.push(new Float64Array(K));
+  if (kind === 'lo') out.tot = new Float64Array(K);
   if (res.m5) for (k = 0; k < K; k++) for (s = 0; s < 2; s++){
     if (!(s === 0 ? sx.F : sx.H)) continue;
     for (g = 0; g < 6; g++){
       if (!S.groups[g]) continue;
       if (kind === 'bw'){
         o = ((k * 2 + s) * 6 + g) * 320;
-        for (q = 0; q < 320; q++){ v = res.popBW[o + q]; if (!v) continue; bo = Math.floor(q / 20); if (bo < 2) continue; og = bo < 9 ? 2 : 3; if (!S.fBw[bo < 9 ? bo - 2 : bo - 9]) continue; lg = Math.floor(q / 4) % 5; if (!O[og] || !L[lg] || !KF[q % 4]) continue; out[bo < 9 ? bo - 2 : bo - 9][k] += v; }
+        for (q = 0; q < 320; q++){ v = res.popBW[o + q]; if (!v) continue; bo = Math.floor(q / 20); if (bo < 2) continue; og = bo < 9 ? 2 : 3; if (!S.fBw[bo < 9 ? bo - 2 : bo - 9]) continue; lg = Math.floor(q / 4) % 5; if (!O[og] || !lgW(lg) || !koOK(q % 4)) continue; out[bo < 9 ? bo - 2 : bo - 9][k] += v * lgW(lg); }
       } else {
         o = ((k * 2 + s) * 6 + g) * 400;
-        for (q = 0; q < 400; q++){ v = res.popLH[o + q]; if (!v) continue; og = Math.floor(q / 100); lg = Math.floor(q / 20) % 5; lo = q % 4; if (!S.fLh[Math.floor(q / 4) % 5]) continue; if (!O[og] || !L[lg] || !KF[lo]) continue; out[kind === 'lh' ? Math.floor(q / 4) % 5 : lo][k] += v; }
+        for (q = 0; q < 400; q++){ v = res.popLH[o + q]; if (!v) continue; og = Math.floor(q / 100); lg = Math.floor(q / 20) % 5; lo = q % 4; if (!S.fLh[Math.floor(q / 4) % 5]) continue; if (!O[og] || !lgW(lg) || !koOK(lo)) continue; wv = v * lgW(lg);
+          if (kind === 'lh') out[Math.floor(q / 4) % 5][k] += wv;
+          else { if (lo === 0 || lo === 2) out[0][k] += wv; if (lo === 1 || lo === 2) out[1][k] += wv; if (lo === 3) out[2][k] += wv; out.tot[k] += wv; } }
       }
     }
   }
@@ -3711,8 +3709,8 @@ function renderM5(){
     } });
   renderComp({ host: '#lhChart', legend: '#lhLegend', sub: '#lhSub', dim: 0, view: S.lhView, names: LANGS, short: LANG_SHORT, aria: 'Langue parlée à la maison', ser: function(){ return m5Series(sim, 'lh'); }, on: allOn(5),
     subText: function(ser, tot, vis){ var t = sm(ser); return String(yearLabel(y)) + ' · français ' + pc(ser, t, 0) + ' · anglais ' + pc(ser, t, 1) + ' · autre langue ' + pc(ser, t, 3); } });
-  renderComp({ host: '#loChart', legend: '#loLegend', sub: '#loSub', dim: 0, view: S.loView, names: LON, short: LOS, aria: 'Connaissance des langues officielles', col: LOCOL, ser: function(){ return m5Series(sim, 'lo'); }, on: S.fKol,
-    subText: function(ser, tot, vis){ var t = sm(ser); return String(yearLabel(y)) + ' · bilingues ' + pc(ser, t, 2) + ' · connaissent le français ' + nf1.format(t > 0 ? (ser[1][y] + ser[2][y]) / t * 100 : 0) + ' %'; } });
+  renderComp({ host: '#loChart', legend: '#loLegend', sub: '#loSub', dim: 0, view: S.loView, names: LON, short: LOS, aria: 'Connaissance des langues officielles', col: LOCOL, overlap: true, ser: function(){ return m5Series(sim, 'lo'); }, on: S.fKol,
+    subText: function(ser, tot, vis){ var pp = function(i){ return nf1.format(tot[y] > 0 ? ser[i][y] / tot[y] * 100 : 0) + ' %'; }; return String(yearLabel(y)) + ' · connaissent l’anglais ' + pp(0) + ' · le français ' + pp(1) + ' (les bilingues comptent dans les deux)'; } });
 }
 function renderKPIsM5_unused(){
   var host = $('#kpisM5'); host.textContent = '';
@@ -3747,7 +3745,7 @@ function shareNow(res, k, f){ // part (en %) de la population selon les filtres 
     for (a = 0; a < NA; a++){
       if (!MASK[a]) continue;
       b = (o + a) * 20;
-      for (q = 0; q < 20; q++){ v = C[b + q]; d += v; if (f(Math.floor(q / 5), q % 5)) n += v; }
+      for (q = 0; q < 20; q++){ v = C[b + q]; d += v; n += v * f(Math.floor(q / 5), q % 5); }
     }
   }
   return d > 0 ? n / d * 100 : NaN;
@@ -3760,7 +3758,7 @@ function shareNowK(res, k, f){ // part (en %) selon les filtres de sexe et d'âg
     for (a = 0; a < NA; a++){
       if (!MASK[a]) continue;
       b = (o + a) * 80;
-      for (q = 0; q < 80; q++){ v = C[b + q]; d += v; if (f(Math.floor(q / 20), Math.floor(q / 4) % 5, q % 4)) n += v; }
+      for (q = 0; q < 80; q++){ v = C[b + q]; d += v; n += v * f(Math.floor(q / 20), Math.floor(q / 4) % 5, q % 4); }
     }
   }
   return d > 0 ? n / d * 100 : NaN;
@@ -3770,13 +3768,13 @@ function renderKPIsC(){
   if (!sim.hasCh) return;
   var M7k = sim.m6 ? m7Calc(sim) : null; host.className = 'kpis c4';
   var k = S.year, useK = !!(sim.m5 && sim.popK), defs = useK ? [
-    ['Connaissent l’anglais seulement', function(og, lg, lo){ return lo === 0; }, 'fKol'],
-    ['Connaissent le français seulement', function(og, lg, lo){ return lo === 1; }, 'fKol'],
+    ['Connaissent l’anglais', function(og, lg, lo){ return lo === 0 || lo === 2; }, 'fKol'],
+    ['Connaissent le français', function(og, lg, lo){ return lo === 1 || lo === 2; }, 'fKol'],
     ['Connaissent l’anglais et le français', function(og, lg, lo){ return lo === 2; }, 'fKol'],
     ['Immigrants', function(og){ return og === 2; }, 'fOrig']
   ] : [
-    ['Langue maternelle française', function(og, lg){ return lg === 0; }, 'fLang'],
-    ['Langue maternelle anglaise', function(og, lg){ return lg === 1; }, 'fLang'],
+    ['Langue maternelle française', function(og, lg){ return lg === 0 ? 1 : (lg === 2 ? 0.5 : 0); }, 'fLang'],
+    ['Langue maternelle anglaise', function(og, lg){ return lg === 1 ? 1 : (lg === 2 ? 0.5 : 0); }, 'fLang'],
     ['Autre langue ou plusieurs', function(og, lg){ return lg >= 3; }, 'fLang'],
     ['Immigrants', function(og){ return og === 2; }, 'fOrig']
   ];
@@ -3999,7 +3997,7 @@ function renderTable(){
     var head = ['Année', 'Population'].concat(sx.H ? ['Hommes'] : []).concat(sx.F ? ['Femmes'] : []).concat(vis.map(function(i){ return AGE_GROUPS[i].lab; })).concat(['Naissances', 'Décès', 'Immigrants', 'Émigrants', 'Retours', 'Entrées RNP', 'Sorties RNP', 'Stock de RNP']);
     var n0 = head.length, cs = [], ipOn = !!(sim.params.mig && sim.params.mig.ip && sim.params.mig.ip.on);
     if (sim.hasCh){   // composition : parts (en %) des catégories affichées
-      [[0, S.fLang, LANGS, 'fLang'], [1, S.fOrig, origNames(sim.region), 'fOrig']].forEach(function(o){
+      [[0, S.fLang, LANGM, 'fLang'], [1, S.fOrig, origNames(sim.region), 'fOrig']].forEach(function(o){
         if (vOff(o[3])) return;
         var ser = compSeries(sim, o[0]), cv = visCats(ser, o[1], K), tt = new Float64Array(K), kk;
         cv.forEach(function(i){ for (kk = 0; kk < K; kk++) tt[kk] += ser[i][kk]; });
@@ -4008,7 +4006,7 @@ function renderTable(){
       if (sim.m5) [['bw', BWN, 'Né en ', 'fBw'], ['lh', LANGS, 'Parle à la maison : ', 'fLh'], ['lo', LON, 'Langues officielles : ', 'fKol']].forEach(function(o){
         if (vOff(o[3])) return;
         var ser = m5Series(sim, o[0]), tt = new Float64Array(K), kk, i;
-        for (i = 0; i < ser.length; i++) for (kk = 0; kk < K; kk++) tt[kk] += ser[i][kk];
+        if (ser.tot) tt = ser.tot; else for (i = 0; i < ser.length; i++) for (kk = 0; kk < K; kk++) tt[kk] += ser[i][kk];
         ser.forEach(function(sr, i){ var v = new Float64Array(K); for (kk = 0; kk < K; kk++) v[kk] = tt[kk] > 0 ? sr[kk] / tt[kk] * 100 : 0; cs.push({ name: o[2] + o[1][i] + (o[0] === 'bw' ? ' (% des nés à l’étranger)' : ' (%)'), v: v }); });
       });
     }
@@ -4233,7 +4231,7 @@ var DEF = { pop: 'Statistique Canada, 1er juillet ' + (META.popYear || ''), mort
             mig: 'Statistique Canada, flux de ' + (META.mig ? META.mig.periode : ''),
             rnp: META.mig && META.mig.stockProvisoire ? 'total de Statistique Canada au 1er juillet ' + (META.popYear || '') + ' ; répartition par âge et sexe provisoire' : 'Statistique Canada, 1er juillet ' + (META.popYear || '') };
 function loadDefaults(){
-  S.region = 'CA'; S.cIp = true; S.ipOut = 1; S.ipIn = 1; S.ipConv = true; S.ipRoc = true; S.fLang = [true, true, true, true, true]; S.fOrig = [true, true, true, true]; S.fKol = [true, true, true, true]; xReset(); updateChar();
+  S.region = 'CA'; S.cIp = true; S.ipOut = 1; S.ipIn = 1; S.ipConv = true; S.ipRoc = true; S.fLang = [true, true, true, true]; S.fOrig = [true, true, true, true]; S.fKol = [true, true, true]; xReset(); updateChar();
   data.basePopRaw = loadBasePop(POP_CSV); data.mu = loadMortality(MORT_CSV); data.asfr = loadFertility(FERT_CSV); refreshBase(); setBaseTFR();
   data.popLabel = DEF.pop; data.mortLabel = DEF.mort; data.fertLabel = DEF.fert;
   data.mig = MIG_CSV ? loadMigration(MIG_CSV) : null; data.migLabel = MIG_CSV ? DEF.mig : 'aucune';
@@ -4378,7 +4376,7 @@ function changeRegion(code){
   setPlaying(false);
   useRegion(code);
   S.cIp = true; S.ipOut = 1; S.ipIn = 1; S.ipConv = true; S.ipRoc = true; S.immFr = null; S.edTrend = 100; S.marMult = 100; S.divMult = 100; S.unTrend = 100; S.hhTrend = 100; S.lfTrend = 100; S.m9Phi = 0; S.m9Inst = 100; S.fxS = 100; S.indMort = 100; S.edMort = 100; S.emiDur = 100; S.hhKids = 100; S.mob = 100; S.bwMult = bwOnes(); S.rr = rrDefault();
-  S.fLang = [true, true, true, true, true]; S.fOrig = [true, true, true, true]; S.fKol = [true, true, true, true]; xReset(); updateChar();
+  S.fLang = [true, true, true, true]; S.fOrig = [true, true, true, true]; S.fKol = [true, true, true]; xReset(); updateChar();
   setFull('mid');
   S.year = 0; S.compare = 'start';
   var had = pins.length; pins = [];
@@ -4540,11 +4538,9 @@ function secVis(){   // un titre de composante n’apparaît que si l’un de se
 function syncCharUI(){
   var has = !!data.chr0, i, nm = origNames();
   $('#fLang').hidden = !has; $('#fOrig').hidden = !has; $('#fKol').hidden = !(has && data.m5);
-  for (i = 0; i < 5; i++){ $('#flT' + i).textContent = LANGS[i]; $('#fl' + i).checked = !!S.fLang[i]; }
-  for (i = 0; i < 4; i++){
-    $('#foT' + i).textContent = nm[i]; $('#fo' + i).checked = !!S.fOrig[i];
-    $('#fkT' + i).textContent = LON[i]; $('#fk' + i).checked = !!S.fKol[i];
-  }
+  for (i = 0; i < 4; i++){ $('#flT' + i).textContent = LANGM[i]; $('#fl' + i).checked = !!S.fLang[i]; }
+  for (i = 0; i < 4; i++){ $('#foT' + i).textContent = nm[i]; $('#fo' + i).checked = !!S.fOrig[i]; }
+  for (i = 0; i < 3; i++){ $('#fkT' + i).textContent = LON[i]; $('#fk' + i).checked = !!S.fKol[i]; }
   $('#fo1').parentNode.hidden = S.region === 'CA';
   $('#fBw').hidden = !(has && data.m5); $('#fLh').hidden = !(has && data.m5); $('#fAi').hidden = !(has && data.m6); $('#fEd').hidden = !(has && data.m6); $('#fMs').hidden = !(has && data.m6);
   [['fBw', 'fb', 7], ['fLh', 'fh', 5], ['fAi', 'fa', 5], ['fEd', 'fe', 7], ['fMs', 'fm', 6], ['fHp', 'fhp', 4], ['fHd', 'fhd', 7], ['fHh', 'fhh', 5], ['fLa', 'fla', 6]].forEach(function(o){ for (var j = 0; j < o[2]; j++) $('#' + o[1] + j).checked = !!S[o[0]][j]; });
@@ -4566,11 +4562,11 @@ function buildCharFilters(){
       box.appendChild(lb);
     });
   });
-  [['#fLang', 'fLang', 'fl', 5], ['#fOrig', 'fOrig', 'fo', 4], ['#fKol', 'fKol', 'fk', 4]].forEach(function(o){
+  [['#fLang', 'fLang', 'fl', 4], ['#fOrig', 'fOrig', 'fo', 4], ['#fKol', 'fKol', 'fk', 3]].forEach(function(o){
     var box = $(o[0]);
     for (var i = 0; i < o[3]; i++) (function(i){
       var lb = el('label'), cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = true; cb.id = o[2] + i;
-      var sw = el('i', 'sw'); sw.style.background = 'var(--c' + ((o[1] === 'fKol' ? LOCOL[i] : i) + 1) + ')';
+      var sw = el('i', 'sw'); sw.style.background = 'var(--c' + ((o[1] === 'fKol' ? LOCOL[i] : (o[1] === 'fLang' ? LMCOL[i] : i)) + 1) + ')';
       var tx = el('span', null, ''); tx.id = o[2] + 'T' + i;
       lb.appendChild(cb); lb.appendChild(sw); lb.appendChild(tx);
       cb.addEventListener('change', function(){
