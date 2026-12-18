@@ -100,9 +100,17 @@ canvas{display:block;width:100%}
 .legend{list-style:none;margin:0;padding:0;display:grid;gap:7px}
 .legend li{display:flex;align-items:center;gap:9px;font-size:14px}
 .lg-v{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600}
-.legend.rates{grid-template-columns:auto minmax(0,1fr) auto auto;column-gap:9px;row-gap:8px;align-items:center}
+.legend.rates{grid-template-columns:auto auto minmax(0,1fr) auto auto;column-gap:9px;row-gap:8px;align-items:center}
 .legend.rates li{display:contents}
 .legend.rates .lg-v{text-align:right}
+.tg{position:relative;display:inline-block;width:30px;height:18px;flex:none}
+.tg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}
+.tg i{position:absolute;inset:0;border-radius:99px;background:var(--ink3);opacity:.55;transition:background .15s,opacity .15s}
+.tg i::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s}
+.tg input:checked+i{background:var(--accent);opacity:1}
+.tg input:checked+i::after{transform:translateX(12px)}
+.tg input:focus-visible+i{outline:2px solid var(--accent);outline-offset:2px}
+.legend.rates li.off .chip,.legend.rates li.off .lg-n,.legend.rates li.off .lg-v,.legend.rates li.off .lg-r{opacity:.45}
 .lg-r{font-size:12.5px;color:var(--ink3);font-variant-numeric:tabular-nums;white-space:nowrap}
 .sw{width:12px;height:12px;border-radius:50%;flex:none}
 .hint{margin:12px 0 0;font-size:13px;color:var(--ink3)}
@@ -163,7 +171,7 @@ footer p{margin:0;max-width:96ch}
 
   <main>
     <section id="carte" aria-labelledby="h-carte">
-      <div class="vhead"><h2 id="h-carte">La carte vivante</h2><p>Chaque événement apparaît dans la ville ou la région où il se produit. Les cercles qui s'agrandissent sont des entrées, ceux qui se referment des sorties, et les trajectoires roses sont des déménagements entre provinces, qui ne changent pas le total du pays.</p></div>
+      <div class="vhead"><h2 id="h-carte">La carte vivante</h2><p>Évolution des évènements démographiques en temps réel</p></div>
       <div class="bgrid">
         <div class="left">
           <div class="stage"><canvas id="cvB" role="img" aria-label="Carte animée des événements démographiques par province"></canvas></div>
@@ -171,14 +179,14 @@ footer p{margin:0;max-width:96ch}
         </div>
         <aside class="side">
           <div class="panel p-pop"><div class="lbl">Population du Canada</div><div class="bbig" id="bBig"></div><div class="since" id="bSince"></div></div>
-          <div class="panel p-leg"><h3>Depuis minuit</h3><ul class="legend" id="bLegend"></ul><p class="hint">Entre parenthèses : événements par seconde à l'écran, à la vitesse choisie. Cercle plein : entrée. Cercle vide : sortie. Losange : déménagement entre provinces.</p></div>
+          <div class="panel p-leg"><h3>Depuis minuit</h3><ul class="legend" id="bLegend"></ul><p class="hint">Entre parenthèses : événements par seconde à l'écran, à la vitesse choisie. Cercle plein : entrée. Cercle vide : sortie. Losange : déménagement entre provinces. L'interrupteur active ou désactive une composante : une composante désactivée ne change plus la population.</p></div>
           <div class="panel p-tab"><h3>Provinces et territoires</h3><ol class="ptable" id="bTable"></ol></div>
         </aside>
       </div>
     </section>
 
     <section id="points" aria-labelledby="h-points">
-      <div class="vhead"><h2 id="h-points">Une personne, un point</h2><p>La population est une pyramide des âges faite de points. Chaque naissance s'inscrit à 0 an, chaque décès à son âge, et les arrivées d'immigrants s'insèrent dans leur groupe d'âge. Colorez les points par groupe d'âge ou par statut d'immigration, et accélérez le temps pour voir les cohortes vieillir.</p></div>
+      <div class="vhead"><h2 id="h-points">Une personne, un point</h2><p>La population est une pyramide des âges faite de points. Chaque naissance s'inscrit à 0 an, chaque décès à son âge, et les arrivées d'immigrants s'insèrent dans leur groupe d'âge.</p></div>
       <div class="cgrid">
         <div class="stage c-stage"><canvas id="cvC" role="img" aria-label="Pyramide des âges animée, un point pour 10 000 personnes"></canvas></div>
         <aside class="side">
@@ -187,14 +195,14 @@ footer p{margin:0;max-width:96ch}
             <div class="stat"><div><span class="lbl">Âge moyen</span><b id="cAge">–</b></div><div><span class="lbl">65 ans et plus</span><b id="cS65">–</b></div></div>
           </div>
           <div class="panel p-mode"><h3>Colorier les points par</h3><div class="opts" id="cModes" role="radiogroup" aria-label="Caractéristique des points"></div><ul class="legend" id="cCats" style="margin-top:12px"></ul></div>
-          <div class="panel p-leg"><h3>Depuis minuit</h3><ul class="legend" id="cLegend"></ul><p class="hint">Entre parenthèses : événements par seconde à l'écran. 1 point = 10 000 personnes; les cercles et les points lumineux sont des événements individuels, trop petits pour changer un point à eux seuls. En temps réel, la pyramide ne bouge pas à l'œil nu : essayez 1 jour / s ou 1 mois / s pour la voir vieillir.</p></div>
+          <div class="panel p-leg"><h3>Depuis minuit</h3><ul class="legend" id="cLegend"></ul><p class="hint">Entre parenthèses : événements par seconde à l'écran. L'interrupteur active ou désactive une composante. 1 point = 10 000 personnes; les cercles et les points lumineux sont des événements individuels, trop petits pour changer un point à eux seuls. En temps réel, la pyramide ne bouge pas à l'œil nu : essayez 1 jour / s ou 1 mois / s pour la voir vieillir.</p></div>
         </aside>
       </div>
     </section>
   </main>
 
   <footer>
-    <p><b>Données.</b> Population de départ : estimation du 1er octobre 2026, prolongée jusqu'à maintenant au rythme de la projection de croissance moyenne M1. Naissances, décès, immigrants, émigration nette et solde de résidents non permanents (RNP) viennent de cette projection, province par province; les déménagements entre provinces suivent les quatre derniers trimestres observés, ajustés au solde projeté de chaque province. Pyramide : population au 1er juillet 2026 par âge et genre, avec la part d'immigrants et de résidents non permanents de chaque âge (recensement de 2021 projeté à 2026), telles que préparées pour la microsimulation; âge des décès : table de mortalité de 2024; âge des arrivées d'immigrants, des entrées et sorties de RNP et des émigrants : profils par âge et genre de la microsimulation. Hommes+ et Femmes+ sont les catégories de genre de Statistique Canada.</p>
+    <p><b>Données.</b> Population de départ : estimation du 1er octobre 2026, prolongée jusqu'à maintenant au rythme de la projection de croissance moyenne M1. Naissances, décès, immigration et émigration viennent de cette projection, province par province. Les immigrants incluent les résidents non permanents (RNP) : leur solde net s'ajoute à l'immigration quand il est positif, et à l'émigration quand il est négatif, comme en 2026/2027; les déménagements entre provinces suivent les quatre derniers trimestres observés, ajustés au solde projeté de chaque province. Pyramide : population au 1er juillet 2026 par âge et genre, avec la part d'immigrants et de résidents non permanents de chaque âge (recensement de 2021 projeté à 2026), telles que préparées pour la microsimulation; âge des décès : table de mortalité de 2024; âge des arrivées d'immigrants, des entrées et sorties de RNP et des émigrants : profils par âge et genre de la microsimulation. Hommes+ et Femmes+ sont les catégories de genre de Statistique Canada.</p>
     <p><b>Limites.</b> Les événements sont tirés au hasard autour d'un rythme annuel moyen : c'est un modèle, pas un décompte en direct. Les villes d'après les régions métropolitaines de recensement de 2025; le reste de chaque province est réparti entre quelques centres régionaux. La structure par statut est celle de 2026; elle évolue ici par les seuls événements montrés (un résident non permanent qui devient immigrant n'est pas retiré de sa catégorie d'origine). À très grande vitesse, un plafond de fluidité peut omettre quelques animations (jamais des comptes). Contours : Natural Earth (domaine public), projection simplifiée.</p>
     <p><b>Source :</b> Statistique Canada, tableaux 17-10-0005, 17-10-0009, 17-10-0014, 17-10-0045, 17-10-0058, 17-10-0148, 17-10-0158, 13-10-0837 et 98-10-0347.</p>
   </footer>
@@ -223,15 +231,21 @@ window.DATA={"asof":"2026-10-01","y0":2026,"codes":["ON","QC","BC","AB","MB","SK
   const NP = D.codes.length;
 
   /* ---------- Types d'événements ---------- */
+  // Les résidents non permanents (RNP) sont inclus dans l'immigration (arrivées nettes) et dans l'émigration (départs nets) : mêmes couleurs et mêmes titres
   const TYPES = [
-    { id: 'naissance', nom: 'Naissances',              un: 'naissance',                          ev: 'naissance', dir: 1 },
-    { id: 'immigrant', nom: 'Immigrants',              un: 'immigrant',                          ev: 'immigrant', dir: 1 },
-    { id: 'npr_in',    nom: 'Arrivées nettes de RNP',  un: 'arrivée nette de résident non permanent', ev: 'npr',  dir: 1 },
-    { id: 'deces',     nom: 'Décès',                   un: 'décès',                              ev: 'deces',     dir: -1 },
-    { id: 'emigrant',  nom: 'Émigrants (solde)',       un: 'émigrant',                           ev: 'emigrant',  dir: -1 },
-    { id: 'npr_out',   nom: 'Départs nets de RNP',     un: 'départ net de résident non permanent', ev: 'npr',   dir: -1 }
+    { id: 'naissance', comp: 'naissance',  nom: 'Naissances',  un: 'naissance',  ev: 'naissance', dir: 1 },
+    { id: 'immigrant', comp: 'immigration', nom: 'Immigration', un: 'immigration', ev: 'immigrant', dir: 1 },
+    { id: 'npr_in',    comp: 'immigration', nom: 'Immigration', un: 'immigration', ev: 'immigrant', dir: 1 },
+    { id: 'deces',     comp: 'deces',      nom: 'Décès',       un: 'décès',      ev: 'deces',     dir: -1 },
+    { id: 'emigrant',  comp: 'emigration', nom: 'Émigration',  un: 'émigration', ev: 'emigrant',  dir: -1 },
+    { id: 'npr_out',   comp: 'emigration', nom: 'Émigration',  un: 'émigration', ev: 'emigrant',  dir: -1 }
   ];
-  const INTER = { id: 'interprov', nom: 'Déménagements entre provinces', un: 'déménagement entre provinces', ev: 'interprov', dir: 0 };
+  const INTER = { id: 'interprov', comp: 'interprov', nom: 'Déménagements entre provinces', un: 'déménagement entre provinces', ev: 'interprov', dir: 0 };
+  // composantes affichées dans les légendes et activables une à une
+  const COMPS = ['naissance', 'immigration', 'deces', 'emigration'].map((c) => {
+    const ts = TYPES.filter((t) => t.comp === c);
+    return { id: c, nom: ts[0].nom, ev: ts[0].ev, dir: ts[0].dir, types: ts.map((t) => t.id) };
+  }).concat([{ id: 'interprov', nom: INTER.nom, ev: 'interprov', dir: 0, types: [] }]);
   const PROV = D.codes.map((c, i) => ({ code: c, nom: D.names[i] }));
 
   /* ---------- Thème (couleurs lues dans les variables CSS) ---------- */
@@ -309,7 +323,7 @@ window.DATA={"asof":"2026-10-01","y0":2026,"codes":["ON","QC","BC","AB","MB","SK
   const JCUM = {}; Object.keys(W).forEach((k) => { JCUM[k] = cumul(Array.from(W[k][0]).concat(Array.from(W[k][1]))); });
 
   /* ---------- État ---------- */
-  const S = { simTime: 0, speed: 1, paused: false, P: 0, prov: [], provMid: [], today: {}, interToday: 0, dayKey: 0, last: {}, period: 0, budget: 1500, ft: 16.7, share: 1 };
+  const S = { simTime: 0, speed: 1, paused: false, P: 0, prov: [], provMid: [], today: {}, interToday: 0, dayKey: 0, last: {}, period: 0, budget: 1500, ft: 16.7, share: 1, on: { naissance: true, immigration: true, deces: true, emigration: true, interprov: true } };
   const startOfDay = (ms) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
   const cur = () => periodAt(S.period);
 
@@ -373,8 +387,8 @@ window.DATA={"asof":"2026-10-01","y0":2026,"codes":["ON","QC","BC","AB","MB","SK
       }
       const sec = dtSim / 1000;
       let total = 0;
-      TYPES.forEach((t) => { const n = poisson(P.rate[t.id] * sec); frame.counts[t.id] = n; total += n; });
-      const nInter = poisson(P.interRate * sec);
+      TYPES.forEach((t) => { const n = S.on[t.comp] ? poisson(P.rate[t.id] * sec) : 0; frame.counts[t.id] = n; total += n; });
+      const nInter = S.on.interprov ? poisson(P.interRate * sec) : 0;
       frame.inter = nInter;
 
       // plafond de fluidité : nombre d'événements animés par image, ajusté selon la durée mesurée des images
@@ -468,35 +482,42 @@ window.DATA={"asof":"2026-10-01","y0":2026,"codes":["ON","QC","BC","AB","MB","SK
   }
   const NF3 = new Intl.NumberFormat('fr-CA', { maximumSignificantDigits: 3 });
   const fmtRate = (v) => NF3.format(v);
-  const rateNow = (id) => (S.paused ? 0 : (id === 'interprov' ? cur().interRate : cur().rate[id]) * S.speed);   // événements par seconde à l'écran
+  // événements par seconde à l'écran pour une composante : rythme annuel / secondes par an x vitesse; 0 en pause ou si la composante est désactivée
+  const compRate = (c) => (S.paused || !S.on[c.id] ? 0 : (c.id === 'interprov' ? cur().interRate : c.types.reduce((a, id) => a + cur().rate[id], 0)) * S.speed);
+  const rateNow = (id) => compRate(COMPS.find((c) => c.id === id));
   function legend(container, withInter) {
-    const items = TYPES.concat(withInter ? [INTER] : []);
+    const items = withInter ? COMPS : COMPS.slice(0, 4);
     container.classList.add('rates');
-    container.innerHTML = items.map((t) =>
-      '<li data-t="' + t.id + '"><span class="chip ' + (t.dir < 0 ? 'out' : t.dir > 0 ? 'in' : 'mv') + '" style="--c:var(--ev-' + t.ev + ')"></span>' +
-      '<span class="lg-n">' + t.nom + '</span><b class="lg-v">0</b><span class="lg-r"></span></li>').join('');
+    container.innerHTML = items.map((c) =>
+      '<li data-t="' + c.id + '"><label class="tg"><input type="checkbox" checked aria-label="Activer : ' + c.nom + '"><i></i></label>' +
+      '<span class="chip ' + (c.dir < 0 ? 'out' : c.dir > 0 ? 'in' : 'mv') + '" style="--c:var(--ev-' + c.ev + ')"></span>' +
+      '<span class="lg-n">' + c.nom + '</span><b class="lg-v">0</b><span class="lg-r"></span></li>').join('');
     const rows = {};
-    container.querySelectorAll('li').forEach((li) => { rows[li.dataset.t] = { li, v: li.querySelector('.lg-v'), r: li.querySelector('.lg-r') }; });
-    return function update() {
+    items.forEach((c) => { const li = container.querySelector('li[data-t="' + c.id + '"]'); rows[c.id] = { c, li, cb: li.querySelector('input'), v: li.querySelector('.lg-v'), r: li.querySelector('.lg-r') }; });
+    function update() {
       const P = cur();
-      TYPES.forEach((t) => {
-        const R = rows[t.id];
-        R.v.textContent = fmt(S.today[t.id]);
-        R.r.textContent = '(' + fmtRate(rateNow(t.id)) + ' /s)';
-        R.li.hidden = P.rate[t.id] === 0 && !S.today[t.id];
+      items.forEach((c) => {
+        const R = rows[c.id];
+        const count = c.id === 'interprov' ? S.interToday : c.types.reduce((a, id) => a + S.today[id], 0);
+        const base = c.id === 'interprov' ? P.interRate : c.types.reduce((a, id) => a + P.rate[id], 0);
+        R.v.textContent = fmt(count);
+        R.r.textContent = '(' + fmtRate(compRate(c)) + ' /s)';
+        R.cb.checked = S.on[c.id]; R.li.classList.toggle('off', !S.on[c.id]);
+        R.li.hidden = base === 0 && !count;
       });
-      if (rows.interprov) { rows.interprov.v.textContent = fmt(S.interToday); rows.interprov.r.textContent = '(' + fmtRate(rateNow('interprov')) + ' /s)'; }
-    };
+    }
+    container.addEventListener('change', (e) => { const li = e.target.closest('li'); if (li) { S.on[li.dataset.t] = e.target.checked; update(); } });
+    return update;
   }
   // débit moyen (par milliseconde) d'un flux d'événements, lissé : sert à raccourcir la vie des animations quand elles deviennent très nombreuses
   function meter() {
     let v = 0;
     return { add(n, dt) { if (dt > 0) v += (n / dt - v) * Math.min(1, dt / 350); }, get v() { return v; } };
   }
-  const totalRate = () => { const P = cur(); return TYPES.reduce((s, t) => s + P.rate[t.id], 0) + P.interRate; };
+  const totalRate = () => { const P = cur(); return TYPES.reduce((s, t) => s + (S.on[t.comp] ? P.rate[t.id] : 0), 0) + (S.on.interprov ? P.interRate : 0); };
 
   window.Clock = {
-    S, TYPES, INTER, PROV, YEAR, NF, fmt, fmtRate, rateNow, reduce, pick, theme,
+    S, TYPES, INTER, COMPS, PROV, YEAR, NF, fmt, fmtRate, rateNow, reduce, pick, theme,
     demo: { AGES, popM, popF, immM: D.immM, immF: D.immF, nprM: D.nprM, nprF: D.nprF, W, birthMale, annual: () => { const r = {}; TYPES.forEach((t) => { r[t.id] = cur().rate[t.id] * YEAR; }); return r; } },
     util: { digits, fitCanvas, legend, meter, gauss, ease: (t) => (t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2) },
     subscribe(fn) { listeners.push(fn); },
@@ -976,6 +997,7 @@ window.DATA={"asof":"2026-10-01","y0":2026,"codes":["ON","QC","BC","AB","MB","SK
     '<label class="opt"><input type="radio" name="speed" value="' + s.k + '" id="speed-' + s.k + '"' + (s.k === C.S.speed ? ' checked' : '') + '><span>' + s.l + '</span></label>').join('');
   function hint() {
     const w = C.totalRate() * C.S.speed;
+    if (w === 0) { hintEl.textContent = 'Aucun événement : toutes les composantes sont désactivées.'; return; }
     if (w < 1) { hintEl.textContent = 'À cette vitesse, un événement se produit toutes les ' + C.fmtRate(1 / w) + ' secondes environ.'; return; }
     const pct = Math.round(100 * C.S.share);
     hintEl.textContent = 'À cette vitesse, environ ' + C.fmtRate(w) + ' événements par seconde' +
